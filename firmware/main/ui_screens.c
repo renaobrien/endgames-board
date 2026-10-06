@@ -39,7 +39,7 @@ static lv_obj_t *label(lv_obj_t *p, const lv_font_t *f, lv_color_t c, const char
 {
     lv_obj_t *l = lv_label_create(p);
     lv_obj_set_style_text_font(l, f, 0);
-    lv_obj_set_style_text_color(l, c, 0);
+    lv_obj_set_style_text_color(l, eg_text(c), 0);
     lv_label_set_text(l, t);
     return l;
 }
@@ -167,8 +167,8 @@ static kbd_t *kbd_create(lv_obj_t *parent, void (*on_enter)(void *, lv_obj_t *),
     lv_obj_set_style_bg_color(k->kb, EG_SURFACE, LV_PART_ITEMS);
     lv_obj_set_style_bg_color(k->kb, EG_CYAN, LV_PART_ITEMS | LV_STATE_CHECKED);
     lv_obj_set_style_bg_color(k->kb, EG_PINK, LV_PART_ITEMS | LV_STATE_PRESSED);
-    lv_obj_set_style_text_color(k->kb, EG_FG, LV_PART_ITEMS);
-    lv_obj_set_style_text_color(k->kb, eg_on(EG_CYAN), LV_PART_ITEMS | LV_STATE_CHECKED);
+    lv_obj_set_style_text_color(k->kb, eg_text(EG_FG), LV_PART_ITEMS);
+    lv_obj_set_style_text_color(k->kb, eg_text(eg_on(EG_CYAN)), LV_PART_ITEMS | LV_STATE_CHECKED);
     lv_obj_set_style_text_font(k->kb, &lv_font_montserrat_20, LV_PART_ITEMS);
     lv_obj_set_style_border_width(k->kb, 0, LV_PART_ITEMS);
     lv_obj_set_style_shadow_width(k->kb, 0, LV_PART_ITEMS);
@@ -290,7 +290,7 @@ static lv_obj_t *field(lv_obj_t *p, const char *placeholder, int x, int y, int w
     lv_obj_set_size(t, wdt, 52);
     lv_obj_set_pos(t, x, y);
     lv_obj_set_style_bg_color(t, EG_SURFACE, 0);
-    lv_obj_set_style_text_color(t, EG_FG, 0);
+    lv_obj_set_style_text_color(t, eg_text(EG_FG), 0);
     lv_obj_set_style_text_font(t, &eg_sora_20, 0);
     lv_obj_set_style_border_color(t, EG_FG_MIST, 0);
     lv_obj_set_style_border_width(t, 2, 0);
@@ -398,7 +398,7 @@ lv_obj_t *eg_wifi_create(lv_obj_t *parent, eg_wifi_cb_t on_connect, void (*on_re
     lv_obj_set_pos(w->dd, 40, 72);
     lv_dropdown_set_options(w->dd, "Searching...");
     lv_obj_set_style_bg_color(w->dd, EG_SURFACE, 0);
-    lv_obj_set_style_text_color(w->dd, EG_FG, 0);
+    lv_obj_set_style_text_color(w->dd, eg_text(EG_FG), 0);
     lv_obj_set_style_text_font(w->dd, &eg_sora_20, 0);
     lv_obj_set_style_text_font(w->dd, &lv_font_montserrat_20, LV_PART_INDICATOR);
     lv_obj_set_style_border_color(w->dd, EG_CYAN, 0);
@@ -406,14 +406,14 @@ lv_obj_t *eg_wifi_create(lv_obj_t *parent, eg_wifi_cb_t on_connect, void (*on_re
     lv_obj_set_style_pad_ver(w->dd, 14, 0);
     lv_obj_t *list = lv_dropdown_get_list(w->dd);
     lv_obj_set_style_bg_color(list, EG_SURFACE, 0);
-    lv_obj_set_style_text_color(list, EG_FG, 0);
+    lv_obj_set_style_text_color(list, eg_text(EG_FG), 0);
     lv_obj_set_style_text_font(list, &eg_sora_20, 0);
     lv_obj_set_style_border_color(list, EG_CYAN, 0);
     lv_obj_set_style_border_width(list, 2, 0);
     lv_obj_set_style_text_line_space(list, 22, 0);
     lv_obj_set_style_max_height(list, 300, 0);
     lv_obj_set_style_bg_color(list, EG_CYAN, LV_PART_SELECTED | LV_STATE_CHECKED);
-    lv_obj_set_style_text_color(list, eg_on(EG_CYAN), LV_PART_SELECTED | LV_STATE_CHECKED);
+    lv_obj_set_style_text_color(list, eg_text(eg_on(EG_CYAN)), LV_PART_SELECTED | LV_STATE_CHECKED);
     lv_obj_add_event_cb(w->dd, dd_changed_cb, LV_EVENT_VALUE_CHANGED, w);
 
     lv_obj_t *rb = pill(s, "", EG_SURFACE, 348, 72, 52, 52);
@@ -849,7 +849,11 @@ void eg_home_set(lv_obj_t *screen, const eg_home_t *d)
         lv_obj_t *sub = label(row, &eg_sora_16, EG_FG_HAZE, "");
         lv_label_set_text(sub, g->opponent_ai ? eg_difficulty_label(g->difficulty) : "");
         lv_obj_align(sub, LV_ALIGN_BOTTOM_LEFT, 0, 0);
-        lv_obj_t *turn = label(row, &eg_sora_16, g->your_turn ? EG_PINK : EG_FG_MIST, g->your_turn ? "Your turn" : "Their turn");
+        char tl[48], left[24] = "";
+        int64_t now = eg_api_now();
+        if (g->deadline && now) eg_time_left(g->deadline - now, left, sizeof left);
+        snprintf(tl, sizeof tl, "%s%s%s", g->your_turn ? "Your turn" : "Their turn", left[0] ? "  ·  " : "", left);
+        lv_obj_t *turn = label(row, &eg_sora_16, g->your_turn ? EG_PINK : EG_FG_MIST, tl);
         lv_obj_align(turn, LV_ALIGN_RIGHT_MID, 0, 0);
         lv_obj_add_event_cb(row, home_open_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
     }
@@ -873,7 +877,7 @@ static void seg_paint(lv_obj_t **btns, int n, int sel)
 {
     for (int i = 0; i < n; i++) {
         lv_obj_set_style_bg_color(btns[i], i == sel ? EG_CYAN : EG_SURFACE, 0);
-        lv_obj_set_style_text_color(lv_obj_get_child(btns[i], 0), i == sel ? eg_on(EG_CYAN) : EG_FG, 0);
+        lv_obj_set_style_text_color(lv_obj_get_child(btns[i], 0), eg_text(i == sel ? eg_on(EG_CYAN) : EG_FG), 0);
     }
 }
 
@@ -1002,36 +1006,18 @@ void eg_challenge_set(lv_obj_t *screen, const char *url, const char *status)
 
 /* ---------- quick match ---------- */
 
-/* Time controls, same labels and order as the website. "" is untimed. */
-static const char *TC_API[5] = {"", "3+2", "5+0", "10+0", "15+10"};
-static const char *TC_UI[5] = {"Untimed", "3+2", "5+0", "10+0", "15+10"};
+/* Time per move for challenges, same labels and order as the website. Quick match is always 1 day. */
+#define TC_N 3
+static const char *TC_API[TC_N] = {"1d", "3d", "1w"};
+static const char *TC_UI[TC_N] = {"1 day", "3 days", "1 week"};
 
 typedef struct {
     void (*join)(const char *); void (*cancel)(void); void (*retry)(void);
-    lv_obj_t *back, *msg, *hint, *retry_btn, *pick_lbl, *tcb[5], *go;
-    int tc;
+    lv_obj_t *back, *msg, *hint, *retry_btn;
 } qm_t;
 
 static void qm_cancel_cb(lv_event_t *e) { qm_t *q = lv_event_get_user_data(e); if (q->cancel) q->cancel(); }
 static void qm_retry_cb(lv_event_t *e) { qm_t *q = lv_event_get_user_data(e); if (q->retry) q->retry(); }
-static void qm_tc_cb(lv_event_t *e)
-{
-    qm_t *q = lv_obj_get_user_data(lv_event_get_target(e));
-    q->tc = (int)(intptr_t)lv_event_get_user_data(e);
-    seg_paint(q->tcb, 5, q->tc);
-}
-static void qm_go_cb(lv_event_t *e) { qm_t *q = lv_event_get_user_data(e); if (q->join) q->join(TC_API[q->tc]); }
-
-static void qm_show_pick(qm_t *q, bool on)
-{
-    lv_obj_t *objs[7] = {q->pick_lbl, q->go, q->tcb[0], q->tcb[1], q->tcb[2], q->tcb[3], q->tcb[4]};
-    for (int i = 0; i < 7; i++) {
-        if (on) lv_obj_remove_flag(objs[i], LV_OBJ_FLAG_HIDDEN);
-        else lv_obj_add_flag(objs[i], LV_OBJ_FLAG_HIDDEN);
-    }
-    if (on) { lv_obj_add_flag(q->msg, LV_OBJ_FLAG_HIDDEN); lv_obj_add_flag(q->retry_btn, LV_OBJ_FLAG_HIDDEN); }
-    else lv_obj_remove_flag(q->msg, LV_OBJ_FLAG_HIDDEN);
-}
 
 lv_obj_t *eg_qm_create(lv_obj_t *parent, void (*on_join)(const char *), void (*on_cancel)(void), void (*on_retry)(void))
 {
@@ -1041,48 +1027,25 @@ lv_obj_t *eg_qm_create(lv_obj_t *parent, void (*on_join)(const char *), void (*o
     q->join = on_join;
     q->cancel = on_cancel;
     q->retry = on_retry;
-    q->tc = 3;                                   /* 10+0, the server's default */
     lv_obj_set_user_data(s, q);
 
     eg_header(s, "Quick match", EG_CYAN, qm_cancel_cb, q, &q->back);
-
-    q->pick_lbl = label(s, &eg_sora_20_bold, EG_YELLOW, "Clock");
-    lv_obj_set_pos(q->pick_lbl, 40, 76);
-    for (int i = 0; i < 5; i++) {
-        q->tcb[i] = seg_button(s, TC_UI[i], 40 + i * 146, 108, 134);
-        lv_obj_set_user_data(q->tcb[i], q);
-        lv_obj_add_event_cb(q->tcb[i], qm_tc_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
-    }
-    seg_paint(q->tcb, 5, q->tc);
-    q->go = pill(s, "Find a match", EG_CYAN, 40, 214, 280, 64);
-    
-    lv_obj_add_event_cb(q->go, qm_go_cb, LV_EVENT_CLICKED, q);
-
     q->msg = label(s, &eg_sora_20_bold, EG_FG, "Looking for an opponent...");
     lv_label_set_long_mode(q->msg, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(q->msg, 720);
     lv_obj_set_pos(q->msg, 40, 110);
-    q->hint = label(s, &eg_sora_16, EG_FG_HAZE, "You get the first player who wants the same clock.\nYou play with your piece set.");
+    q->hint = label(s, &eg_sora_16, EG_FG_HAZE, "You get the first player who is also looking. You have a day\nfor each move, so you can play at your own pace.");
     lv_obj_set_pos(q->hint, 40, 310);
 
     q->retry_btn = pill(s, "Try again", EG_CYAN, 40, 200, 240, 64);
-    
     lv_obj_add_event_cb(q->retry_btn, qm_retry_cb, LV_EVENT_CLICKED, q);
-    qm_show_pick(q, true);
+    lv_obj_add_flag(q->retry_btn, LV_OBJ_FLAG_HIDDEN);
     return s;
-}
-
-void eg_qm_pick(lv_obj_t *screen)
-{
-    qm_t *q = lv_obj_get_user_data(screen);
-    eg_header_back_text(q->back, "Back");
-    qm_show_pick(q, true);
 }
 
 void eg_qm_set(lv_obj_t *screen, const char *msg, bool searching)
 {
     qm_t *q = lv_obj_get_user_data(screen);
-    qm_show_pick(q, false);
     lv_label_set_text(q->msg, msg ? msg : "");
     eg_header_back_text(q->back, searching ? "Cancel" : "Back");
     if (searching) lv_obj_add_flag(q->retry_btn, LV_OBJ_FLAG_HIDDEN);
@@ -1100,7 +1063,7 @@ typedef struct {
     eg_find_cb_t cb;
     lv_obj_t *root, *ta, *list, *msg;
     kbd_t *k;
-    lv_obj_t *panel, *who, *first[3], *tcb[5], *send, *status;   /* confirm panel */
+    lv_obj_t *panel, *who, *first[3], *tcb[TC_N], *send, *status;   /* confirm panel */
     int n, pick, f, tc;
     bool sent;
     eg_user_t users[EG_USERS_MAX];
@@ -1140,7 +1103,7 @@ static void find_tc_cb(lv_event_t *e)
 {
     find_t *f = lv_obj_get_user_data(lv_event_get_target(e));
     f->tc = (int)(intptr_t)lv_event_get_user_data(e);
-    seg_paint(f->tcb, 5, f->tc);
+    seg_paint(f->tcb, TC_N, f->tc);
 }
 
 static void find_pick_cb(lv_event_t *e)
@@ -1188,7 +1151,7 @@ lv_obj_t *eg_find_create(lv_obj_t *parent, const eg_find_cb_t *cb)
     lv_obj_set_size(f->ta, 720, 52);
     lv_obj_set_pos(f->ta, 40, 60);
     lv_obj_set_style_bg_color(f->ta, lv_color_hex(0x3A1A85), 0);
-    lv_obj_set_style_text_color(f->ta, EG_FG, 0);
+    lv_obj_set_style_text_color(f->ta, eg_text(EG_FG), 0);
     lv_obj_set_style_text_font(f->ta, &eg_sora_20, 0);
     lv_obj_set_style_border_color(f->ta, EG_PINK, 0);
     lv_obj_set_style_border_width(f->ta, 4, 0);
@@ -1228,14 +1191,14 @@ lv_obj_t *eg_find_create(lv_obj_t *parent, const eg_find_cb_t *cb)
     }
     f->f = 0;
     seg_paint(f->first, 3, f->f);
-    lv_obj_set_pos(label(f->panel, &eg_sora_20_bold, EG_YELLOW, "Clock"), 40, 222);
-    for (int i = 0; i < 5; i++) {
-        f->tcb[i] = seg_button(f->panel, TC_UI[i], 40 + i * 146, 252, 134);
+    lv_obj_set_pos(label(f->panel, &eg_sora_20_bold, EG_YELLOW, "Time per move"), 40, 222);
+    for (int i = 0; i < TC_N; i++) {
+        f->tcb[i] = seg_button(f->panel, TC_UI[i], 40 + i * 242, 252, 230);
         lv_obj_set_user_data(f->tcb[i], f);
         lv_obj_add_event_cb(f->tcb[i], find_tc_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
     }
-    f->tc = 0;                                     /* untimed unless you pick a clock */
-    seg_paint(f->tcb, 5, f->tc);
+    f->tc = 0;                                     /* 1 day, the default */
+    seg_paint(f->tcb, TC_N, f->tc);
     f->send = pill(f->panel, "Send challenge", EG_PINK, 40, 340, 300, 64);
     lv_obj_add_event_cb(f->send, find_send_cb, LV_EVENT_CLICKED, f);
     f->status = label(f->panel, &eg_sora_16, EG_FG_HAZE, "");
@@ -1385,7 +1348,7 @@ lv_obj_t *eg_sets_create(lv_obj_t *parent, void (*on_pick)(const char *), void (
     lv_obj_set_size(t->ta, 440, 52);
     lv_obj_set_pos(t->ta, 40, 70);
     lv_obj_set_style_bg_color(t->ta, lv_color_hex(0x3A1A85), 0);
-    lv_obj_set_style_text_color(t->ta, EG_FG, 0);
+    lv_obj_set_style_text_color(t->ta, eg_text(EG_FG), 0);
     lv_obj_set_style_text_font(t->ta, &eg_sora_20, 0);
     lv_obj_set_style_border_color(t->ta, EG_PINK, 0);
     lv_obj_set_style_border_width(t->ta, 4, 0);
@@ -1394,7 +1357,7 @@ lv_obj_t *eg_sets_create(lv_obj_t *parent, void (*on_pick)(const char *), void (
     t->save = pill(t->panel, "Save name", EG_PINK, 500, 70, 260, 52);
     lv_obj_add_event_cb(t->save, sets_save_cb, LV_EVENT_CLICKED, t);
     t->del_btn = pill(t->panel, "Delete set", EG_SURFACE, 40, 140, 260, 52);
-    lv_obj_set_style_text_color(lv_obj_get_child(t->del_btn, 0), EG_PINK_SOFT, 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(t->del_btn, 0), eg_text(EG_PINK_SOFT), 0);
     lv_obj_add_event_cb(t->del_btn, sets_del_cb, LV_EVENT_CLICKED, t);
     t->status = label(t->panel, &eg_sora_16, EG_FG_HAZE, "");
     lv_obj_set_width(t->status, 440);
@@ -1765,7 +1728,7 @@ static lv_obj_t *stat_tile(lv_obj_t *s, int x, const char *caption, lv_color_t c
 static lv_obj_t *you_button(lv_obj_t *s, const char *text, int y, lv_color_t fg)
 {
     lv_obj_t *b = pill(s, text, EG_SURFACE, 536, y, 240, 48);
-    lv_obj_set_style_text_color(lv_obj_get_child(b, 0), fg, 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(b, 0), eg_text(fg), 0);
     return b;
 }
 

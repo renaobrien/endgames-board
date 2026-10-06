@@ -40,6 +40,7 @@ typedef struct {
     char your_color;            /* 'w' or 'b' */
     bool your_turn;
     int move_count;
+    int64_t deadline;           /* moveDeadline, Unix seconds; 0 when none */
 } eg_home_game_t;
 
 typedef struct { char id[48]; char name[33]; char preview_k[160], preview_n[160]; bool missing; } eg_set_t;   /* preview: white king and knight PNGs; missing: its images no longer load */
@@ -108,6 +109,12 @@ typedef struct {
     int you_rank, you_elo;     /* -1 when unranked */
 } eg_rank_t;
 eg_result_t eg_api_leaderboard(const char *token, eg_rank_t *out);
+
+/* Server time now (Unix seconds), from the last response's Date header. 0 before the first response. */
+int64_t eg_api_now(void);
+int64_t eg_parse_iso(const char *iso);
+/* Time left on a move, in words: "23 h left", "2 days left", "45 min left". */
+void eg_time_left(int64_t secs, char *out, size_t n);
 
 /* Download a URL into PSRAM. Caller frees with heap_caps_free. Returns NULL on failure. */
 void *eg_http_download(const char *url, size_t *len);

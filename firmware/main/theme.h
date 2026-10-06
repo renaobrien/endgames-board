@@ -26,6 +26,7 @@
 #define EG_FG_HAZE lv_color_hex(0xC9B8FF)
 #define EG_FG_MIST lv_color_hex(0xA691EA)
 #define EG_FG_ON_LIGHT lv_color_hex(0x2A1166)
+#define EG_PINK_FILL lv_color_hex(0xD8168A)
 
 /* Board palettes. Default: sunset. */
 #define EG_BOARD_SUNSET_LIGHT lv_color_hex(0xFFD1A4)
@@ -54,7 +55,79 @@
 #define EG_BOARD_EDGE EG_BOARD_SUNSET_EDGE
 #define EG_BOARD_SHADOW EG_BOARD_SUNSET_SHADOW
 
-/* Last-move highlight, same as the website: pink tint (alpha 0-255), yellow ring on the destination. */
-#define EG_LASTMOVE_ALPHA_LIGHT 82   /* --lastmove-light 0.32 */
-#define EG_LASTMOVE_ALPHA_DARK 128   /* --lastmove-dark 0.50 */
-#define EG_LASTMOVE_RING EG_YELLOW
+/* Last-move highlight, same as the website: paint the destination square with this color instead of its own. No ring, no overlay. */
+#define EG_LASTMOVE_LIGHT lv_color_hex(0xF0B47A)  /* on a light square */
+#define EG_LASTMOVE_DARK lv_color_hex(0x57456E)  /* on a dark square */
+
+
+/* light mode: the full token set, same names as dark under EG_LIGHT_. Opaque hex only. */
+#define EG_LIGHT_BG_VOID lv_color_hex(0xFFE5F5)
+#define EG_LIGHT_BG_NIGHT lv_color_hex(0xFFD8E8)
+#define EG_LIGHT_BG_HAZE lv_color_hex(0xFFEBF5)
+#define EG_LIGHT_BG_MIST lv_color_hex(0xFFFFFF)
+#define EG_LIGHT_BG_STAGE lv_color_hex(0xFFE5F5)
+#define EG_LIGHT_SURFACE lv_color_hex(0xFFFFFF)
+#define EG_LIGHT_CYAN lv_color_hex(0x00F0FF)
+#define EG_LIGHT_CYAN_DEEP lv_color_hex(0x008BA8)
+#define EG_LIGHT_PINK lv_color_hex(0xFF2EB1)
+#define EG_LIGHT_PINK_SOFT lv_color_hex(0xFF71CE)
+#define EG_LIGHT_MAGENTA lv_color_hex(0xFF006E)
+#define EG_LIGHT_PURPLE lv_color_hex(0xB967FF)
+#define EG_LIGHT_MINT lv_color_hex(0x00FFA1)
+#define EG_LIGHT_YELLOW lv_color_hex(0xFFF200)
+#define EG_LIGHT_ORANGE lv_color_hex(0xFF9F1C)
+#define EG_LIGHT_PEACH lv_color_hex(0xFFB3BA)
+#define EG_LIGHT_LAVENDER lv_color_hex(0xE0E0FF)
+#define EG_LIGHT_WHITE lv_color_hex(0xFFFFFF)
+#define EG_LIGHT_FG lv_color_hex(0x2A1166)
+#define EG_LIGHT_FG_HAZE lv_color_hex(0x6240A8)
+#define EG_LIGHT_FG_MIST lv_color_hex(0x6F55B8)
+#define EG_LIGHT_FG_ON_LIGHT lv_color_hex(0x2A1166)
+#define EG_LIGHT_PINK_FILL lv_color_hex(0xD8168A)
+#define EG_LIGHT_CYAN_TEXT lv_color_hex(0x00697F)
+#define EG_LIGHT_MINT_TEXT lv_color_hex(0x007A4E)
+#define EG_LIGHT_YELLOW_TEXT lv_color_hex(0x7A5F00)
+#define EG_LIGHT_PINK_TEXT lv_color_hex(0xB8006F)
+#define EG_LIGHT_MAGENTA_TEXT lv_color_hex(0xC4005E)
+#define EG_LIGHT_BOARD_LIGHT lv_color_hex(0xFFD1A4)
+#define EG_LIGHT_BOARD_DARK lv_color_hex(0x2E1A5C)
+#define EG_LIGHT_BOARD_EDGE lv_color_hex(0x00F0FF)
+#define EG_LIGHT_BOARD_SHADOW lv_color_hex(0xFF2EB1)
+#define EG_LIGHT_LASTMOVE_LIGHT lv_color_hex(0xF0B47A)
+#define EG_LIGHT_LASTMOVE_DARK lv_color_hex(0x57456E)
+
+/* mono mode: the full token set, same names as dark under EG_MONO_. Opaque hex only. */
+#define EG_MONO_BG_VOID lv_color_hex(0x000000)
+#define EG_MONO_BG_NIGHT lv_color_hex(0x0A0A0A)
+#define EG_MONO_BG_HAZE lv_color_hex(0x1F1F1F)
+#define EG_MONO_BG_MIST lv_color_hex(0x333333)
+#define EG_MONO_BG_STAGE lv_color_hex(0x0A0A0A)
+#define EG_MONO_SURFACE lv_color_hex(0x1F1F1F)
+#define EG_MONO_CYAN lv_color_hex(0xFFFFFF)
+#define EG_MONO_CYAN_DEEP lv_color_hex(0xBFBFBF)
+#define EG_MONO_PINK lv_color_hex(0xFFFFFF)
+#define EG_MONO_PINK_SOFT lv_color_hex(0xD9D9D9)
+#define EG_MONO_MAGENTA lv_color_hex(0xFFFFFF)
+#define EG_MONO_PURPLE lv_color_hex(0xBFBFBF)
+#define EG_MONO_MINT lv_color_hex(0xFFFFFF)
+#define EG_MONO_YELLOW lv_color_hex(0xFFFFFF)
+#define EG_MONO_ORANGE lv_color_hex(0xD9D9D9)
+#define EG_MONO_PEACH lv_color_hex(0xD9D9D9)
+#define EG_MONO_LAVENDER lv_color_hex(0xE6E6E6)
+#define EG_MONO_WHITE lv_color_hex(0xFFFFFF)
+#define EG_MONO_FG lv_color_hex(0xFFFFFF)
+#define EG_MONO_FG_HAZE lv_color_hex(0xBDBDBD)
+#define EG_MONO_FG_MIST lv_color_hex(0x9E9E9E)
+#define EG_MONO_FG_ON_LIGHT lv_color_hex(0x000000)
+#define EG_MONO_PINK_FILL lv_color_hex(0x595959)
+#define EG_MONO_CYAN_TEXT lv_color_hex(0xFFFFFF)
+#define EG_MONO_MINT_TEXT lv_color_hex(0xFFFFFF)
+#define EG_MONO_YELLOW_TEXT lv_color_hex(0xFFFFFF)
+#define EG_MONO_PINK_TEXT lv_color_hex(0xD9D9D9)
+#define EG_MONO_MAGENTA_TEXT lv_color_hex(0xD9D9D9)
+#define EG_MONO_BOARD_LIGHT lv_color_hex(0xD9D9D9)
+#define EG_MONO_BOARD_DARK lv_color_hex(0x595959)
+#define EG_MONO_BOARD_EDGE lv_color_hex(0xFFFFFF)
+#define EG_MONO_BOARD_SHADOW lv_color_hex(0x808080)
+#define EG_MONO_LASTMOVE_LIGHT lv_color_hex(0xA6A6A6)
+#define EG_MONO_LASTMOVE_DARK lv_color_hex(0x8C8C8C)

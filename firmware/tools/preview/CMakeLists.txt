@@ -19,7 +19,3 @@ add_executable(preview
 target_include_directories(preview PRIVATE ${MAIN})
 target_compile_definitions(preview PRIVATE LV_CONF_INCLUDE_SIMPLE EG_SET_EDIT=1)
 target_link_libraries(preview PRIVATE lvgl)
-option(EG_PREVIEW_MONO "Render with the mock Mono tokens" OFF)
-if(EG_PREVIEW_MONO)
-  set_source_files_properties(${MAIN}/theme_rt.c PROPERTIES COMPILE_OPTIONS "-include;${CMAKE_CURRENT_SOURCE_DIR}/mono_mock.h")
-endif()

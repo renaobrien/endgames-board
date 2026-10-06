@@ -16,6 +16,9 @@ CONFIG_IDF_EXPERIMENTAL_FEATURES=y
 CONFIG_SPIRAM_SPEED_200M=y
 # RGB panel ISR stays in flash (Elecrow does the same). IRAM-safe mode rejects esp_lvgl_port's flash-resident vsync callback.
 # CONFIG_LCD_RGB_ISR_IRAM_SAFE is not set
+# Screen drift: if PSRAM can't feed the panel for a moment (Wi-Fi, image decoding, animations), the picture
+# shifts sideways and stays shifted. Restarting the DMA at every vertical blank snaps it back within one frame.
+CONFIG_LCD_RGB_RESTART_IN_VSYNC=y
 # Wi-Fi via the onboard ESP32-C6: ESP-Hosted over SDIO slot 1, 4-bit, C6 reset on GPIO20 (active high)
 CONFIG_ESP_HOSTED_CP_TARGET_ESP32C6=y
 CONFIG_ESP_HOSTED_SDIO_HOST_INTERFACE=y

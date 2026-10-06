@@ -51,3 +51,15 @@ const void *eg_avatar_find(const char *url, int size)
     return &av_dsc[k];
 }
 const void *eg_avatar_load(const char *url, int size) { return eg_avatar_find(url, size); }
+
+/* Server time for the preview: a fixed moment, so deadlines render the same every run. */
+#include <stdint.h>
+int64_t eg_api_now(void) { return 1791320000; }
+void eg_time_left(int64_t secs, char *out, size_t n)
+{
+    if (secs <= 0) { snprintf(out, n, "Time's up"); return; }
+    if (secs < 3600) { int m = (int)(secs / 60); snprintf(out, n, "%d min left", m < 1 ? 1 : m); return; }
+    if (secs < 86400) { snprintf(out, n, "%d h left", (int)(secs / 3600)); return; }
+    int d = (int)(secs / 86400);
+    snprintf(out, n, d == 1 ? "1 day left" : "%d days left", d);
+}

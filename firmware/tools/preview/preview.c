@@ -82,8 +82,8 @@ int main(int argc, char **argv)
     } else if (strcmp(which, "idle") == 0 || strcmp(which, "home") == 0 || strncmp(which, "sets", 4) == 0) {
         static eg_home_t h = {.name = "deltajuliet", .elo = 1240, .n_games = 3, .active_set = "s1", .n_sets = 3,
             .n_incoming = 1, .incoming = {{"c1", "queenbee", 1820}},
-            .games = {{"g1", "Stockfish", true, "intermediate", 'w', true, 14},
-                      {"g2", "magnus_fan", false, "", 'b', false, 22},
+            .games = {{"g1", "Stockfish", true, "intermediate", 'w', true, 14, 0},
+                      {"g2", "magnus_fan", false, "", 'b', false, 22, 1791320000 + 3 * 86400 + 600},
                       {"g3", "Stockfish", true, "expert", 'b', false, 3}},
             .sets = {{"default", "Default"}, {"s1", "Vaporwave Rena"}, {"s2", "Jon Bo"}}};
         for (int i = 0; i < 3; i++) { strcpy(h.sets[i].preview_k, "wk"); strcpy(h.sets[i].preview_n, "wn"); }
@@ -125,7 +125,7 @@ int main(int argc, char **argv)
         eg_rank_set(eg_rank_create(lv_screen_active()), &r, NULL);
     } else if (strcmp(which, "you") == 0) {
         static eg_home_t h = {.name = "deltajuliet", .pfp = "x", .elo = 1240, .wins = 20, .losses = 18, .draws = 4, .win_rate = 48};
-        eg_you_set(eg_you_create(lv_screen_active(), NULL, "0.14.1"), &h);
+        eg_you_set(eg_you_create(lv_screen_active(), NULL, "0.15.0"), &h);
         if (argc > 3) eg_test_pattern();
     } else if (strcmp(which, "ai") == 0) {
         eg_ai_setup_create(lv_screen_active(), NULL, NULL);
@@ -137,6 +137,11 @@ int main(int argc, char **argv)
         static eg_game_t g;
         sample(&g);
         g.opp_ai = true; strcpy(g.opp_difficulty, "intermediate"); strcpy(g.opponent, "Stockfish");
+        if (strcmp(which, "game-day") == 0 || strcmp(which, "game-day-low") == 0) {
+            g.opp_ai = false; strcpy(g.opponent, "magnus_fan"); strcpy(g.opp_pfp, "x");
+            strcpy(g.time_control, "1d"); g.your_turn = true;
+            g.deadline = 1791320000 + (strcmp(which, "game-day-low") == 0 ? 47 * 60 : 23 * 3600 + 120);
+        }
         if (strncmp(which, "game-timed", 10) == 0) {
             g.opp_ai = false; strcpy(g.opponent, "magnus_fan"); strcpy(g.opp_pfp, "x");
             g.timed = true; strcpy(g.time_control, "5+0"); g.your_turn = true;

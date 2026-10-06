@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: MIT */
 #include "theme.h"       /* the generated values; not theme_rt.h, whose macros read eg_pal */
 #include <stdbool.h>
-
 #include "lvgl.h"
+
 typedef enum { EG_MODE_DARK, EG_MODE_LIGHT, EG_MODE_MONO } eg_mode_t;
 typedef struct {
     lv_color_t bg_void;
@@ -31,6 +31,8 @@ typedef struct {
     lv_color_t board_dark;
     lv_color_t board_edge;
     lv_color_t board_shadow;
+    lv_color_t lastmove_light;
+    lv_color_t lastmove_dark;
 } eg_palette_t;
 
 eg_palette_t eg_pal;
@@ -65,9 +67,11 @@ static void fill_dark(void)
     eg_pal.board_dark = EG_BOARD_DARK;
     eg_pal.board_edge = EG_BOARD_EDGE;
     eg_pal.board_shadow = EG_BOARD_SHADOW;
+    eg_pal.lastmove_light = EG_LASTMOVE_LIGHT;
+    eg_pal.lastmove_dark = EG_LASTMOVE_DARK;
 }
 
-/* A mode is available once the export writes all of its tokens (EG_LIGHT_FG marks light, EG_MONO_FG mono).
+/* A mode is available once the export writes its tokens (EG_LIGHT_FG marks light, EG_MONO_FG mono).
  * Any token the export leaves out keeps its dark value. */
 static bool fill_light(void)
 {
@@ -150,6 +154,12 @@ static bool fill_light(void)
 #endif
 #ifdef EG_LIGHT_BOARD_SHADOW
     eg_pal.board_shadow = EG_LIGHT_BOARD_SHADOW;
+#endif
+#ifdef EG_LIGHT_LASTMOVE_LIGHT
+    eg_pal.lastmove_light = EG_LIGHT_LASTMOVE_LIGHT;
+#endif
+#ifdef EG_LIGHT_LASTMOVE_DARK
+    eg_pal.lastmove_dark = EG_LIGHT_LASTMOVE_DARK;
 #endif
     return true;
 #else
@@ -239,6 +249,12 @@ static bool fill_mono(void)
 #ifdef EG_MONO_BOARD_SHADOW
     eg_pal.board_shadow = EG_MONO_BOARD_SHADOW;
 #endif
+#ifdef EG_MONO_LASTMOVE_LIGHT
+    eg_pal.lastmove_light = EG_MONO_LASTMOVE_LIGHT;
+#endif
+#ifdef EG_MONO_LASTMOVE_DARK
+    eg_pal.lastmove_dark = EG_MONO_LASTMOVE_DARK;
+#endif
     return true;
 #else
     return false;
@@ -263,6 +279,8 @@ void eg_theme_init(eg_mode_t mode)
     s_mode = EG_MODE_DARK;
     if (mode == EG_MODE_LIGHT && fill_light()) s_mode = mode;
     else if (mode == EG_MODE_MONO && fill_mono()) s_mode = mode;
+    void eg_theme_text_init(void);
+    eg_theme_text_init();
 }
 
 eg_mode_t eg_theme_mode(void) { return s_mode; }
@@ -271,4 +289,33 @@ lv_color_t eg_on(lv_color_t bg)
 {
     uint32_t y = (uint32_t)bg.red * 299 + (uint32_t)bg.green * 587 + (uint32_t)bg.blue * 114;   /* 0..255000 */
     return y > 140000 ? s_ink : lv_color_white();
+}
+
+/* Accent colors used as TEXT: deeper versions on light backgrounds so text stays readable
+ * (website: --cyan-text and friends). Dark mode has none, so the accent itself. */
+static lv_color_t tx[6][2];
+static int tx_n;
+static void text_pair(lv_color_t accent, lv_color_t text) { tx[tx_n][0] = accent; tx[tx_n][1] = text; tx_n++; }
+
+void eg_theme_text_init(void)
+{
+    tx_n = 0;
+#define TP(MODE, NAME, FIELD) text_pair(eg_pal.FIELD, EG_##MODE##_##NAME##_TEXT)
+    if (s_mode == EG_MODE_LIGHT) {
+#ifdef EG_LIGHT_CYAN_TEXT
+        TP(LIGHT, CYAN, cyan); TP(LIGHT, MINT, mint); TP(LIGHT, YELLOW, yellow); TP(LIGHT, PINK, pink); TP(LIGHT, MAGENTA, magenta);
+        text_pair(eg_pal.pink_soft, EG_LIGHT_PINK_TEXT);
+#endif
+    } else if (s_mode == EG_MODE_MONO) {
+#ifdef EG_MONO_CYAN_TEXT
+        TP(MONO, CYAN, cyan); TP(MONO, MINT, mint); TP(MONO, YELLOW, yellow); TP(MONO, PINK, pink); TP(MONO, MAGENTA, magenta);
+#endif
+    }
+#undef TP
+}
+
+lv_color_t eg_text(lv_color_t c)
+{
+    for (int i = 0; i < tx_n; i++) if (lv_color_eq(tx[i][0], c)) return tx[i][1];
+    return c;
 }

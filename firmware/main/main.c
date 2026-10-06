@@ -151,17 +151,17 @@ static void on_home_challenge(void)
 }
 /* Quick match. Cancel drops a pending join (rapid Quick match, Cancel taps) and goes home at once;
  * the network task cancels the queue entry, and opens the game if a match landed in between. */
-static char qm_tc[8] = "10+0";            /* the clock picked for quick match, "" untimed */
-static void on_home_quick(void)
-{
-    eg_qm_pick(scr_qm);
-    ui_load(scr_qm);
-}
+/* Quick match is always 1 day per move: tap and it starts looking. */
 static void on_qm_join(const char *tc)
 {
-    snprintf(qm_tc, sizeof qm_tc, "%s", tc ? tc : "");
+    (void)tc;
     eg_qm_set(scr_qm, "Looking for an opponent...", true);
     req.qm_join = true;
+}
+static void on_home_quick(void)
+{
+    ui_load(scr_qm);
+    on_qm_join(NULL);
 }
 static void on_qm_cancel(void)
 {
@@ -170,7 +170,7 @@ static void on_qm_cancel(void)
     behind = scr_home;
     ui_load(scr_home);
 }
-static void on_qm_retry(void) { on_qm_join(qm_tc); }
+static void on_qm_retry(void) { on_qm_join(NULL); }
 
 /* Challenge a player */
 static void on_home_find(void) { eg_find_reset(scr_find); ui_load(scr_find); }
@@ -342,14 +342,14 @@ static void notify(const char *text, const char *game_id, bool challenge)
     lv_obj_align(dot, LV_ALIGN_LEFT_MID, 24, 0);
     lv_obj_t *l = lv_label_create(banner);
     lv_obj_set_style_text_font(l, &eg_sora_20_bold, 0);
-    lv_obj_set_style_text_color(l, EG_FG, 0);
+    lv_obj_set_style_text_color(l, eg_text(EG_FG), 0);
     lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
     lv_obj_set_width(l, 560);
     lv_label_set_text(l, text);
     lv_obj_align(l, LV_ALIGN_LEFT_MID, 52, 0);
     lv_obj_t *hint = lv_label_create(banner);
     lv_obj_set_style_text_font(hint, &eg_sora_16, 0);
-    lv_obj_set_style_text_color(hint, EG_FG_HAZE, 0);
+    lv_obj_set_style_text_color(hint, eg_text(EG_FG_HAZE), 0);
     lv_label_set_text(hint, "Tap to open");
     lv_obj_align(hint, LV_ALIGN_RIGHT_MID, -84, 0);
     lv_obj_t *x = lv_button_create(banner);
@@ -360,7 +360,7 @@ static void notify(const char *text, const char *game_id, bool challenge)
     lv_obj_set_style_shadow_width(x, 0, 0);
     lv_obj_t *xl = lv_label_create(x);
     lv_obj_set_style_text_font(xl, &lv_font_montserrat_20, 0);
-    lv_obj_set_style_text_color(xl, EG_FG, 0);
+    lv_obj_set_style_text_color(xl, eg_text(EG_FG), 0);
     lv_label_set_text(xl, LV_SYMBOL_CLOSE);
     lv_obj_center(xl);
     lv_obj_add_event_cb(x, banner_x_cb, LV_EVENT_CLICKED, NULL);
@@ -417,6 +417,24 @@ static void check_waiting(const eg_home_t *h)
         }
     }
     if (new_count > 1) snprintf(text, sizeof text, "%d games and challenges are waiting for you", new_count);
+    /* time per move: one reminder per game when 2 hours or less are left on your move */
+    static char warned[EG_HOME_MAX_GAMES][40];
+    static int warned_n;
+    int64_t now = eg_api_now();
+    for (int g = 0; g < h->n_games && !new_text && now; g++) {
+        const eg_home_game_t *hg = &h->games[g];
+        if (!hg->your_turn || hg->opponent_ai || !hg->deadline || hg->deadline - now > 2 * 3600) continue;
+        bool done = false;
+        for (int k = 0; k < warned_n; k++) if (strcmp(warned[k], hg->id) == 0) done = true;
+        if (done) continue;
+        if (warned_n < EG_HOME_MAX_GAMES) snprintf(warned[warned_n++], 40, "%s", hg->id);
+        char left[24];
+        eg_time_left(hg->deadline - now, left, sizeof left);
+        snprintf(text, sizeof text, "%s on your move against %s", left, hg->opponent[0] ? hg->opponent : "your opponent");
+        new_text = text;
+        new_game = hg->id;
+        new_count = 1;
+    }
     memcpy(seen, now_ids, sizeof now_ids[0] * n);
     seen_n = n;
     lvgl_port_lock(0);
@@ -558,12 +576,12 @@ static void show_updating(const char *version)
     lv_obj_set_style_bg_color(s, EG_BG_STAGE, 0);
     lv_obj_t *t = lv_label_create(s);
     lv_obj_set_style_text_font(t, &eg_bungee_28, 0);
-    lv_obj_set_style_text_color(t, EG_YELLOW, 0);
+    lv_obj_set_style_text_color(t, eg_text(EG_YELLOW), 0);
     lv_label_set_text(t, "UPDATING");
     lv_obj_align(t, LV_ALIGN_CENTER, 0, -24);
     lv_obj_t *v = lv_label_create(s);
     lv_obj_set_style_text_font(v, &eg_sora_20, 0);
-    lv_obj_set_style_text_color(v, EG_FG_HAZE, 0);
+    lv_obj_set_style_text_color(v, eg_text(EG_FG_HAZE), 0);
     lv_label_set_text_fmt(v, "Version %s. Keep it plugged in.", version);
     lv_obj_align(v, LV_ALIGN_CENTER, 0, 24);
     lv_screen_load(s);
@@ -658,7 +676,7 @@ static void net_task(void *arg)
             if (req.qm_join) {
                 req.qm_join = false;
                 eg_qm_status_t qs;
-                r = eg_api_quick_match(token, "join", qm_tc, &qs, &scratch);
+                r = eg_api_quick_match(token, "join", NULL, &qs, &scratch);
                 if (r == EG_OK && qs == EG_QM_MATCHED) {
                     apply_game(&scratch); view = V_GAME; next_poll = now + pdMS_TO_TICKS(5000);
                 } else if (r == EG_OK && qs == EG_QM_WAITING) {

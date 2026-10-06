@@ -34,13 +34,16 @@ typedef struct {
     lv_color_t board_dark;
     lv_color_t board_edge;
     lv_color_t board_shadow;
+    lv_color_t lastmove_light;
+    lv_color_t lastmove_dark;
 } eg_palette_t;
 
 extern eg_palette_t eg_pal;
 void eg_theme_init(eg_mode_t mode);       /* before any screen is built */
 bool eg_theme_has(eg_mode_t mode);        /* false until theme.h carries that mode */
 eg_mode_t eg_theme_mode(void);
-lv_color_t eg_on(lv_color_t bg);           /* text color that reads on bg: the dark void, or white */
+lv_color_t eg_on(lv_color_t bg);
+lv_color_t eg_text(lv_color_t accent);      /* the readable text version of an accent in this mode */           /* text color that reads on bg: the dark void, or white */
 
 #undef EG_BG_VOID
 #define EG_BG_VOID (eg_pal.bg_void)
@@ -94,3 +97,7 @@ lv_color_t eg_on(lv_color_t bg);           /* text color that reads on bg: the d
 #define EG_BOARD_EDGE (eg_pal.board_edge)
 #undef EG_BOARD_SHADOW
 #define EG_BOARD_SHADOW (eg_pal.board_shadow)
+#undef EG_LASTMOVE_LIGHT
+#define EG_LASTMOVE_LIGHT (eg_pal.lastmove_light)
+#undef EG_LASTMOVE_DARK
+#define EG_LASTMOVE_DARK (eg_pal.lastmove_dark)

@@ -5,7 +5,9 @@
 #include "esp_heap_caps.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include <ctype.h>
+#include <strings.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -14,8 +16,58 @@ static const char *TAG = "eg_api";
 
 typedef struct { char *buf; size_t len; } body_t;
 
+/* ---------- server time ----------
+ * Deadlines are server times. "Now" is the last response's Date header plus the time since it arrived,
+ * so the countdown is right even before the device clock is set. */
+static int64_t s_date_epoch, s_date_at_us;
+
+static int64_t days_from_civil(int y, int m, int d)
+{
+    y -= m <= 2;
+    int64_t era = (y >= 0 ? y : y - 399) / 400;
+    int yoe = (int)(y - era * 400);
+    int doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    int doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146097 + doe - 719468;
+}
+
+static int64_t epoch_of(int y, int mo, int d, int h, int mi, int s)
+{
+    return days_from_civil(y, mo, d) * 86400 + h * 3600 + mi * 60 + s;
+}
+
+/* "2026-10-07T19:30:00Z" or with fractions; 0 when it isn't one */
+int64_t eg_parse_iso(const char *s)
+{
+    int y, mo, d, h, mi, se;
+    if (!s || sscanf(s, "%4d-%2d-%2dT%2d:%2d:%2d", &y, &mo, &d, &h, &mi, &se) != 6) return 0;
+    return epoch_of(y, mo, d, h, mi, se);
+}
+
+/* "Tue, 06 Oct 2026 19:30:00 GMT" */
+static int64_t parse_http_date(const char *s)
+{
+    static const char *mons = "JanFebMarAprMayJunJulAugSepOctNovDec";
+    char mon[4] = {0};
+    int d, y, h, mi, se;
+    if (!s || sscanf(s, "%*3s, %d %3s %d %d:%d:%d", &d, mon, &y, &h, &mi, &se) != 6) return 0;
+    const char *p = strstr(mons, mon);
+    if (!p) return 0;
+    return epoch_of(y, (int)(p - mons) / 3 + 1, d, h, mi, se);
+}
+
+int64_t eg_api_now(void)
+{
+    if (!s_date_epoch) return 0;
+    return s_date_epoch + (esp_timer_get_time() - s_date_at_us) / 1000000;
+}
+
 static esp_err_t on_event(esp_http_client_event_t *e)
 {
+    if (e->event_id == HTTP_EVENT_ON_HEADER && e->header_key && strcasecmp(e->header_key, "Date") == 0) {
+        int64_t t = parse_http_date(e->header_value);
+        if (t) { s_date_epoch = t; s_date_at_us = esp_timer_get_time(); }
+    }
     body_t *b = e->user_data;
     if (e->event_id == HTTP_EVENT_ON_DATA && b && b->len + e->data_len < MAX_BODY) {
         char *n = heap_caps_realloc(b->buf, b->len + e->data_len + 1, MALLOC_CAP_SPIRAM);
@@ -126,6 +178,8 @@ static bool parse_game(const cJSON *game, eg_game_t *g)
     copy_str(g->opp_difficulty, sizeof g->opp_difficulty, cJSON_GetObjectItem(opp, "difficulty"));
     copy_str(g->opp_pfp, sizeof g->opp_pfp, cJSON_GetObjectItem(opp, "pfpUrl"));
     copy_str(g->time_control, sizeof g->time_control, cJSON_GetObjectItem(game, "timeControl"));
+    const cJSON *dl = cJSON_GetObjectItem(game, "moveDeadline");
+    g->deadline = cJSON_IsString(dl) ? eg_parse_iso(dl->valuestring) : 0;
     const cJSON *clk = cJSON_GetObjectItem(game, "clock");
     if (g->time_control[0] && cJSON_IsObject(clk)) {
         const cJSON *v;
@@ -306,6 +360,8 @@ eg_result_t eg_api_home(const char *token, eg_home_t *out)
             h->your_turn = cJSON_IsTrue(cJSON_GetObjectItem(g, "yourTurn"));
             const cJSON *mc = cJSON_GetObjectItem(g, "moveCount");
             h->move_count = cJSON_IsNumber(mc) ? mc->valueint : 0;
+            const cJSON *hd = cJSON_GetObjectItem(g, "moveDeadline");
+            h->deadline = cJSON_IsString(hd) ? eg_parse_iso(hd->valuestring) : 0;
             if (h->id[0]) out->n_games++;
         }
         const cJSON *ic;
@@ -609,4 +665,13 @@ eg_result_t eg_api_set_edit(const char *token, const char *set_id, const char *n
     cJSON_free(req);
     heap_caps_free(body);
     return st == 200 ? EG_OK : st == 401 ? EG_UNAUTHORIZED : st == 404 ? EG_CONFLICT : EG_ERROR;
+}
+
+void eg_time_left(int64_t secs, char *out, size_t n)
+{
+    if (secs <= 0) { snprintf(out, n, "Time's up"); return; }
+    if (secs < 3600) { int m = (int)(secs / 60); snprintf(out, n, "%d min left", m < 1 ? 1 : m); return; }
+    if (secs < 86400) { snprintf(out, n, "%d h left", (int)(secs / 3600)); return; }
+    int d = (int)(secs / 86400);
+    snprintf(out, n, d == 1 ? "1 day left" : "%d days left", d);
 }

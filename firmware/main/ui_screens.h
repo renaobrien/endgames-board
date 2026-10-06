@@ -55,10 +55,9 @@ void eg_ai_setup_set_status(lv_obj_t *screen, const char *msg);
 lv_obj_t *eg_challenge_create(lv_obj_t *parent, void (*on_back)(void));
 void eg_challenge_set(lv_obj_t *screen, const char *url, const char *status);   /* url NULL hides the QR */
 
-/* Quick match: pick a clock, then "Looking for an opponent..." with Cancel.
- * on_join gets the time control ("" untimed). searching false shows Try again and turns Cancel into Back. */
+/* Quick match: "Looking for an opponent..." with Cancel (always 1 day per move, nothing to pick).
+ * searching false shows Try again and turns Cancel into Back. */
 lv_obj_t *eg_qm_create(lv_obj_t *parent, void (*on_join)(const char *time_control), void (*on_cancel)(void), void (*on_retry)(void));
-void eg_qm_pick(lv_obj_t *screen);       /* back to the clock picker */
 void eg_qm_set(lv_obj_t *screen, const char *msg, bool searching);
 
 /* Challenge a player: search by name, pick a player, pick who goes first, send. */

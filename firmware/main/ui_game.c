@@ -9,6 +9,7 @@
 #include "theme_rt.h"
 #include "ui_screens.h"
 #include "pieces_store.h"
+#include "api.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -33,6 +34,8 @@ typedef struct {
     lv_obj_t *avatar, *avatar_txt, *opp_name, *opp_sub, *opp_caps, *you_caps, *status, *last, *you_card;
     lv_obj_t *btn_back, *btn_menu, *you_name, *you_sub, *opp_img, *you_img, *you_txt;
     char you_pfp[160];
+    lv_obj_t *dl_you, *dl_opp;   /* time left on the move (time per move) */
+    bool dl_called;              /* asked the server to settle a passed deadline */
     lv_obj_t *promo, *menu, *drawer_list, *result;
     bool sent;               /* our move is on its way; board already shows it */
     /* clocks (timed games) */
@@ -57,7 +60,7 @@ static lv_obj_t *mk_label(lv_obj_t *p, const lv_font_t *f, lv_color_t c, const c
 {
     lv_obj_t *l = lv_label_create(p);
     lv_obj_set_style_text_font(l, f, 0);
-    lv_obj_set_style_text_color(l, c, 0);
+    lv_obj_set_style_text_color(l, eg_text(c), 0);
     lv_label_set_text(l, txt);
     return l;
 }
@@ -116,7 +119,7 @@ static void redraw_board(ui_t *u)
 {
     int king = -1;
     bool check = u->g.in_progress && eg_in_check(&u->g, &king);
-    int lf = eg_sq_index(u->g.last_from), lt = eg_sq_index(u->g.last_to);
+    int lt = eg_sq_index(u->g.last_to);
 
     for (int cell = 0; cell < 64; cell++) {
         int idx = cell_of(u, cell);          /* same map both ways */
@@ -127,15 +130,13 @@ static void redraw_board(ui_t *u)
         if (check && idx == king) {
             lv_obj_set_style_bg_color(t, EG_MAGENTA, 0);
             lv_obj_set_style_bg_opa(t, LV_OPA_60, 0);
-        } else if (idx == lf || idx == lt) {          /* last move: both squares clearly lit */
-            lv_obj_set_style_bg_color(t, EG_YELLOW, 0);
-            lv_obj_set_style_bg_opa(t, dark ? LV_OPA_50 : LV_OPA_60, 0);
+        } else if (idx == lt) {                        /* last move: the destination square, one solid muted fill */
+            lv_obj_set_style_bg_color(t, dark ? EG_LASTMOVE_DARK : EG_LASTMOVE_LIGHT, 0);
+            lv_obj_set_style_bg_opa(t, LV_OPA_COVER, 0);
         } else {
             lv_obj_set_style_bg_opa(t, LV_OPA_TRANSP, 0);
         }
-        /* destination gets a yellow ring (website: --lastmove-ring) */
-        lv_obj_set_style_border_width(t, (idx == lt && !(check && idx == king)) ? 4 : 0, 0);
-        lv_obj_set_style_border_color(t, EG_LASTMOVE_RING, 0);
+        lv_obj_set_style_border_width(t, 0, 0);
 
         char c = u->g.board[idx];
         /* your pieces always use the light art, theirs the dark art, whatever color you actually play */
@@ -292,15 +293,38 @@ static void paint_clock(lv_obj_t *c, int32_t ms, bool running, bool mine, uint32
     lv_color_t fg = !running ? EG_FG_MIST : low ? EG_MAGENTA : mine ? EG_CYAN : EG_PINK;
     lv_color_t bg = EG_SURFACE;
     if (running && mine && low && (now / 500) % 2) { bg = EG_MAGENTA; fg = EG_FG; }   /* pulse: no speaker, so it has to be seen */
-    lv_obj_set_style_text_color(l, fg, 0);
+    lv_obj_set_style_text_color(l, eg_text(fg), 0);
     lv_obj_set_style_bg_color(c, bg, 0);
     lv_obj_set_style_border_width(c, running ? 2 : 0, 0);
     lv_obj_set_style_border_color(c, fg, 0);
 }
 
+/* Time per move: "23 h left" on the card of whoever is on the move. */
+static void paint_deadline(ui_t *u)
+{
+    int64_t now = eg_api_now();
+    bool show = u->g.in_progress && u->g.deadline && now;
+    lv_obj_t *on = u->g.your_turn ? u->dl_you : u->dl_opp, *off = u->g.your_turn ? u->dl_opp : u->dl_you;
+    lv_label_set_text(off, "");
+    if (!show) { lv_label_set_text(on, ""); return; }
+    int64_t left = u->g.deadline - now;
+    char t[24];
+    eg_time_left(left, t, sizeof t);
+    lv_label_set_text(on, t);
+    lv_obj_set_style_text_color(on, eg_text(left <= 2 * 3600 ? (u->g.your_turn ? EG_MAGENTA : EG_PINK_SOFT) : EG_FG_HAZE), 0);
+    lv_obj_align(on, LV_ALIGN_TOP_RIGHT, -12, 10);
+    if (left <= 0 && !u->dl_called) {         /* the server settles it; ask now instead of at the next poll */
+        u->dl_called = true;
+        if (u->cb.on_clock_zero) u->cb.on_clock_zero();
+    }
+}
+
 static void clock_tick(lv_timer_t *t)
 {
     ui_t *u = lv_timer_get_user_data(t);
+    static uint32_t last_dl;
+    uint32_t tick = lv_tick_get();
+    if (tick - last_dl > 1000) { last_dl = tick; paint_deadline(u); }
     if (!u->g.timed) return;
     uint32_t now = lv_tick_get();
     int32_t used = (int32_t)(now - u->clk_at);
@@ -356,7 +380,7 @@ static void set_status(ui_t *u)
         txt = u->sent ? "Sending..." : "Their move";
     }
     lv_label_set_text(u->status, txt);
-    lv_obj_set_style_text_color(u->status, col, 0);
+    lv_obj_set_style_text_color(u->status, eg_text(col), 0);
 }
 
 static void paint_avatar(ui_t *u)
@@ -747,6 +771,8 @@ lv_obj_t *eg_game_create(lv_obj_t *parent, const eg_game_cb_t *cb)
     lv_obj_center(u->opp_img);
     lv_obj_add_flag(u->opp_img, LV_OBJ_FLAG_HIDDEN);
     u->clk_opp = mk_clock(opp_sub_card, RAIL_W - 90, 12);
+    u->dl_opp = mk_label(opp_sub_card, &eg_sora_16, EG_FG_HAZE, "");
+    lv_obj_align(u->dl_opp, LV_ALIGN_TOP_RIGHT, -12, 10);
     u->opp_caps = lv_obj_create(pn);
     plain(u->opp_caps);
     lv_obj_set_size(u->opp_caps, RAIL_W, 26);
@@ -787,6 +813,8 @@ lv_obj_t *eg_game_create(lv_obj_t *parent, const eg_game_cb_t *cb)
     lv_label_set_text(you_sub, "");
     u->you_sub = you_sub;
     u->clk_you = mk_clock(u->you_card, RAIL_W - 90, 12);
+    u->dl_you = mk_label(u->you_card, &eg_sora_16, EG_FG_HAZE, "");
+    lv_obj_align(u->dl_you, LV_ALIGN_TOP_RIGHT, -12, 10);
     lv_timer_create(clock_tick, 100, u);
 
     return scr;
@@ -887,6 +915,7 @@ void eg_game_set(lv_obj_t *screen, const eg_game_t *g)
     /* the opponent just moved if a new last move arrived and it's now our turn */
     bool opp_moved = !new_game && g->your_turn && g->last_to[0] &&
                      (strcmp(g->last_from, u->g.last_from) != 0 || strcmp(g->last_to, u->g.last_to) != 0 || g->move_count != u->g.move_count);
+    if (new_game || g->deadline != u->g.deadline) u->dl_called = false;
     u->g = *g;
     u->flipped = !g->you_white;              /* your side is always at the bottom */
     u->selected = -1;
@@ -897,6 +926,7 @@ void eg_game_set(lv_obj_t *screen, const eg_game_t *g)
     redraw_panel(u);
     clocks_from(u, g);
     if (opp_moved) animate_last_move(u);
+    paint_deadline(u);
     if (just_ended) show_result(screen, u);
 }
 

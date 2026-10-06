@@ -26,7 +26,8 @@ typedef struct {
     int  moves_n;
     int  moves_first_ply;    /* ply number (0 = white's first move) of moves[0] */
     bool timed;                      /* timeControl set: clock fields below are live */
-    char time_control[8];            /* "5+0" etc., empty when untimed */
+    char time_control[8];            /* "1d", "3d", "1w" (time per move), or an old live clock like "5+0"; empty for computer games */
+    int64_t deadline;                /* moveDeadline as Unix seconds (server time), 0 when none */
     int32_t you_ms, opp_ms, inc_ms;  /* time left at the moment of the response */
     char running;                    /* 'y' your clock, 'o' theirs, 0 neither */
     char end_reason[12];             /* checkmate | draw | resign | timeout | abandoned, empty in progress */
