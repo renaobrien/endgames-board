@@ -5,6 +5,7 @@
 #include "ui_game.h"
 #include "ui_screens.h"
 #include "theme_rt.h"
+#include "reminder.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -40,7 +41,7 @@ static void write_bmp(const char *path)
 
 static void nop_move(const char *a, const char *b, char p) { (void)a; (void)b; (void)p; }
 
-/* /* A sample position after 1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6 4.Ng5 d5 5.exd5 Nxd5 6.Nxf7 */
+/* A sample position after 1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6 4.Ng5 d5 5.exd5 Nxd5 6.Nxf7 */
 static void sample(eg_game_t *g)
 {
     memset(g, 0, sizeof *g);
@@ -59,6 +60,86 @@ static void sample(eg_game_t *g)
     for (int i = 0; i < 11; i++) strcpy(g->moves[i], san[i]);
 }
 
+static lv_obj_t *find_label(lv_obj_t *root, const char *text)
+{
+    if (lv_obj_check_type(root, &lv_label_class) && strcmp(lv_label_get_text(root), text) == 0) return root;
+    uint32_t count = lv_obj_get_child_count(root);
+    for (uint32_t index = 0; index < count; index++) {
+        lv_obj_t *found = find_label(lv_obj_get_child(root, index), text);
+        if (found) return found;
+    }
+    return NULL;
+}
+
+static int test_reminder(void)
+{
+    eg_game_cb_t cb = {.on_move = nop_move};
+    lv_obj_t *screen = eg_game_create(lv_screen_active(), &cb);
+    static eg_game_t game;
+    sample(&game);
+    game.your_turn = true;
+    game.deadline = 1791320000 + 2 * 3600;
+    eg_game_set(screen, &game);
+    lv_obj_t *reminder = find_label(screen, "Your move: 2 h left");
+    lv_obj_t *status = find_label(screen, "Your move");
+    if (!reminder || !status || lv_obj_has_flag(reminder, LV_OBJ_FLAG_HIDDEN) ||
+        !lv_obj_has_flag(status, LV_OBJ_FLAG_HIDDEN)) return 1;
+
+    game.deadline++;
+    eg_game_set(screen, &game);
+    if (!lv_obj_has_flag(reminder, LV_OBJ_FLAG_HIDDEN) || lv_obj_has_flag(status, LV_OBJ_FLAG_HIDDEN)) return 1;
+
+    game.deadline -= 2;
+    eg_game_set(screen, &game);
+    if (lv_obj_has_flag(reminder, LV_OBJ_FLAG_HIDDEN) ||
+        strcmp(lv_label_get_text(reminder), "Your move: 1 h left") != 0) return 1;
+
+    game.your_turn = false;
+    eg_game_set(screen, &game);
+    if (!lv_obj_has_flag(reminder, LV_OBJ_FLAG_HIDDEN) || lv_obj_has_flag(status, LV_OBJ_FLAG_HIDDEN)) return 1;
+
+    game.your_turn = true;
+    game.deadline = 0;
+    eg_game_set(screen, &game);
+    if (!lv_obj_has_flag(reminder, LV_OBJ_FLAG_HIDDEN)) return 1;
+
+    game.deadline = 1791320000 + 60;
+    game.in_progress = false;
+    eg_game_set(screen, &game);
+    if (!lv_obj_has_flag(reminder, LV_OBJ_FLAG_HIDDEN)) return 1;
+
+    puts("deadline reminder checks passed");
+    return 0;
+}
+
+static int test_remind(void)
+{
+    eg_warned_t w[3];
+    int n = 0;
+    const int64_t now = 1791320000, soon = now + 3600, later = now + 3 * 3600;
+#define CHECK(cond) do { if (!(cond)) { printf("remind check failed: %s (line %d)\n", #cond, __LINE__); return 1; } } while (0)
+    CHECK(!eg_remind_due(w, &n, 3, "a", false, false, soon, now));   /* opponent's turn */
+    CHECK(!eg_remind_due(w, &n, 3, "a", true, true, soon, now));     /* computer game */
+    CHECK(!eg_remind_due(w, &n, 3, "a", true, false, 0, now));       /* no deadline */
+    CHECK(!eg_remind_due(w, &n, 3, "a", true, false, later, now));   /* more than 2 h left */
+    CHECK(!eg_remind_due(w, &n, 3, "a", true, false, soon, 0));      /* clock unknown */
+    CHECK(eg_remind_due(w, &n, 3, "a", true, false, now + EG_REMIND_SECS, now));   /* exactly 2 h */
+    CHECK(!eg_remind_due(w, &n, 3, "a", true, false, now + EG_REMIND_SECS, now + 60));   /* next poll, same deadline */
+    CHECK(eg_remind_due(w, &n, 3, "a", true, false, soon + 86400, now + 86400));   /* a later turn, same game */
+    CHECK(!eg_remind_due(w, &n, 3, "a", true, false, soon + 86400, now + 86400 + 30));
+    CHECK(eg_remind_due(w, &n, 3, "b", true, false, soon, now));
+    CHECK(eg_remind_due(w, &n, 3, "c", true, false, soon, now));
+    CHECK(!eg_remind_due(w, &n, 3, "d", true, false, soon, now));    /* table full */
+    const char *live[] = {"c"};
+    eg_remind_prune(w, &n, live, 1);                                 /* a and b finished */
+    CHECK(n == 1);
+    CHECK(!eg_remind_due(w, &n, 3, "c", true, false, soon, now));    /* kept: still once */
+    CHECK(eg_remind_due(w, &n, 3, "d", true, false, soon, now));     /* room again */
+#undef CHECK
+    puts("move reminder checks passed");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     const char *out = argc > 1 ? argv[1] : "game.bmp";
@@ -71,6 +152,8 @@ int main(int argc, char **argv)
     lv_display_set_color_format(d, LV_COLOR_FORMAT_ARGB8888);
 
     const char *which = argc > 2 ? argv[2] : "game";
+    if (strcmp(which, "test-reminder") == 0) return test_reminder();
+    if (strcmp(which, "test-remind") == 0) return test_remind();
     if (strcmp(which, "pair") == 0) {
         lv_obj_t *p = eg_pair_create(lv_screen_active());
         eg_pair_set_code(p, "K7XQ2M", "endgam.es/board/pair");

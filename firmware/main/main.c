@@ -14,6 +14,7 @@
 #include "fonts.h"
 #include "theme_rt.h"
 #include "pieces_store.h"
+#include "reminder.h"
 #include "store.h"
 #include "esp_system.h"
 #include "ui_game.h"
@@ -417,17 +418,16 @@ static void check_waiting(const eg_home_t *h)
         }
     }
     if (new_count > 1) snprintf(text, sizeof text, "%d games and challenges are waiting for you", new_count);
-    /* time per move: one reminder per game when 2 hours or less are left on your move */
-    static char warned[EG_HOME_MAX_GAMES][40];
+    /* time per move: one reminder per move deadline when 2 hours or less are left on your move */
+    static eg_warned_t warned[EG_HOME_MAX_GAMES];
     static int warned_n;
+    const char *live[EG_HOME_MAX_GAMES];
+    for (int g = 0; g < h->n_games; g++) live[g] = h->games[g].id;
+    eg_remind_prune(warned, &warned_n, live, h->n_games);
     int64_t now = eg_api_now();
     for (int g = 0; g < h->n_games && !new_text && now; g++) {
         const eg_home_game_t *hg = &h->games[g];
-        if (!hg->your_turn || hg->opponent_ai || !hg->deadline || hg->deadline - now > 2 * 3600) continue;
-        bool done = false;
-        for (int k = 0; k < warned_n; k++) if (strcmp(warned[k], hg->id) == 0) done = true;
-        if (done) continue;
-        if (warned_n < EG_HOME_MAX_GAMES) snprintf(warned[warned_n++], 40, "%s", hg->id);
+        if (!eg_remind_due(warned, &warned_n, EG_HOME_MAX_GAMES, hg->id, hg->your_turn, hg->opponent_ai, hg->deadline, now)) continue;
         char left[24];
         eg_time_left(hg->deadline - now, left, sizeof left);
         snprintf(text, sizeof text, "%s on your move against %s", left, hg->opponent[0] ? hg->opponent : "your opponent");

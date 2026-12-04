@@ -86,7 +86,7 @@ typedef enum { EG_QM_IDLE, EG_QM_WAITING, EG_QM_MATCHED } eg_qm_status_t;
  * EG_OK fills *status, and *game when matched. EG_NO_GAME: matched, but the game didn't come back
  * (it is still in progress and shows up in board-home). */
 eg_result_t eg_api_quick_match(const char *token, const char *action, const char *time_control, eg_qm_status_t *status, eg_game_t *game);
-/* time_control (join only): "3+2", "5+0", "10+0", "15+10", or "" for untimed. NULL leaves it out (server default 10+0). */
+/* Legacy time_control values may still be sent by older firmware; current quick matches always use 1 day per move. */
 
 #define EG_USERS_MAX 10
 typedef struct { char id[40]; char name[33]; int elo; } eg_user_t;
@@ -95,7 +95,7 @@ eg_result_t eg_api_users(const char *token, const char *q, eg_user_t users[EG_US
 
 /* POST /board-new-game {mode:"challenge", opponentId, first}. first: me | computer (they move first) | random.
  * EG_CONFLICT: you already have a pending challenge with this player. */
-eg_result_t eg_api_challenge_player(const char *token, const char *opponent_id, const char *first, const char *time_control);   /* time_control NULL or "" = untimed */
+eg_result_t eg_api_challenge_player(const char *token, const char *opponent_id, const char *first, const char *time_control);   /* "1d", "3d" or "1w"; NULL or "" defaults to "1d" */
 
 /* POST /board-challenge-respond {id, accept}. Accept: EG_OK and *out is the new game (EG_NO_GAME if it didn't come back).
  * Decline: EG_OK. EG_CONFLICT: the challenge expired, is gone, or was already answered. */
