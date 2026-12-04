@@ -31,7 +31,7 @@ typedef struct {
     char pending_from[3], pending_to[3];
     /* Everything per-square is indexed by screen cell (row*8+col). */
     lv_obj_t *cells[64], *tint[64], *piece[64], *mark[64];
-    lv_obj_t *avatar, *avatar_txt, *opp_name, *opp_sub, *opp_caps, *you_caps, *status, *last, *you_card;
+    lv_obj_t *avatar, *avatar_txt, *opp_name, *opp_sub, *opp_caps, *you_caps, *status, *reminder, *last, *you_card;
     lv_obj_t *btn_back, *btn_menu, *you_name, *you_sub, *opp_img, *you_img, *you_txt;
     char you_pfp[160];
     lv_obj_t *dl_you, *dl_opp;   /* time left on the move (time per move) */
@@ -304,10 +304,21 @@ static void paint_deadline(ui_t *u)
 {
     int64_t now = eg_api_now();
     bool show = u->g.in_progress && u->g.deadline && now;
+    int64_t left = show ? u->g.deadline - now : 0;
+    bool remind = show && u->g.your_turn && !u->sent && left <= 2 * 3600;
+    if (remind) {
+        char text[24];
+        eg_time_left(left, text, sizeof text);
+        lv_label_set_text_fmt(u->reminder, "Your move: %s", text);
+        lv_obj_add_flag(u->status, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_remove_flag(u->reminder, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_remove_flag(u->status, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(u->reminder, LV_OBJ_FLAG_HIDDEN);
+    }
     lv_obj_t *on = u->g.your_turn ? u->dl_you : u->dl_opp, *off = u->g.your_turn ? u->dl_opp : u->dl_you;
     lv_label_set_text(off, "");
     if (!show) { lv_label_set_text(on, ""); return; }
-    int64_t left = u->g.deadline - now;
     char t[24];
     eg_time_left(left, t, sizeof t);
     lv_label_set_text(on, t);
@@ -782,6 +793,15 @@ lv_obj_t *eg_game_create(lv_obj_t *parent, const eg_game_cb_t *cb)
     lv_label_set_long_mode(u->status, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(u->status, RAIL_W);
     lv_obj_set_pos(u->status, 4, 168);
+    u->reminder = mk_label(pn, &eg_sora_16, EG_FG, "");
+    lv_obj_set_width(u->reminder, RAIL_W - 8);
+    lv_obj_set_pos(u->reminder, 4, 168);
+    lv_obj_set_style_bg_color(u->reminder, EG_MAGENTA, 0);
+    lv_obj_set_style_bg_opa(u->reminder, LV_OPA_COVER, 0);
+    lv_obj_set_style_text_color(u->reminder, lv_color_black(), 0);
+    lv_obj_set_style_pad_hor(u->reminder, 6, 0);
+    lv_obj_set_style_pad_ver(u->reminder, 2, 0);
+    lv_obj_add_flag(u->reminder, LV_OBJ_FLAG_HIDDEN);
     u->last = mk_label(pn, &eg_sora_16, EG_YELLOW, "");
     lv_obj_set_pos(u->last, 4, 196);
 
