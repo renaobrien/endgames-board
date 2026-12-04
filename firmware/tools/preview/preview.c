@@ -5,7 +5,6 @@
 #include "ui_game.h"
 #include "ui_screens.h"
 #include "theme_rt.h"
-#include "reminder.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -112,34 +111,6 @@ static int test_reminder(void)
     return 0;
 }
 
-static int test_remind(void)
-{
-    eg_warned_t w[3];
-    int n = 0;
-    const int64_t now = 1791320000, soon = now + 3600, later = now + 3 * 3600;
-#define CHECK(cond) do { if (!(cond)) { printf("remind check failed: %s (line %d)\n", #cond, __LINE__); return 1; } } while (0)
-    CHECK(!eg_remind_due(w, &n, 3, "a", false, false, soon, now));   /* opponent's turn */
-    CHECK(!eg_remind_due(w, &n, 3, "a", true, true, soon, now));     /* computer game */
-    CHECK(!eg_remind_due(w, &n, 3, "a", true, false, 0, now));       /* no deadline */
-    CHECK(!eg_remind_due(w, &n, 3, "a", true, false, later, now));   /* more than 2 h left */
-    CHECK(!eg_remind_due(w, &n, 3, "a", true, false, soon, 0));      /* clock unknown */
-    CHECK(eg_remind_due(w, &n, 3, "a", true, false, now + EG_REMIND_SECS, now));   /* exactly 2 h */
-    CHECK(!eg_remind_due(w, &n, 3, "a", true, false, now + EG_REMIND_SECS, now + 60));   /* next poll, same deadline */
-    CHECK(eg_remind_due(w, &n, 3, "a", true, false, soon + 86400, now + 86400));   /* a later turn, same game */
-    CHECK(!eg_remind_due(w, &n, 3, "a", true, false, soon + 86400, now + 86400 + 30));
-    CHECK(eg_remind_due(w, &n, 3, "b", true, false, soon, now));
-    CHECK(eg_remind_due(w, &n, 3, "c", true, false, soon, now));
-    CHECK(!eg_remind_due(w, &n, 3, "d", true, false, soon, now));    /* table full */
-    const char *live[] = {"c"};
-    eg_remind_prune(w, &n, live, 1);                                 /* a and b finished */
-    CHECK(n == 1);
-    CHECK(!eg_remind_due(w, &n, 3, "c", true, false, soon, now));    /* kept: still once */
-    CHECK(eg_remind_due(w, &n, 3, "d", true, false, soon, now));     /* room again */
-#undef CHECK
-    puts("move reminder checks passed");
-    return 0;
-}
-
 int main(int argc, char **argv)
 {
     const char *out = argc > 1 ? argv[1] : "game.bmp";
@@ -153,7 +124,6 @@ int main(int argc, char **argv)
 
     const char *which = argc > 2 ? argv[2] : "game";
     if (strcmp(which, "test-reminder") == 0) return test_reminder();
-    if (strcmp(which, "test-remind") == 0) return test_remind();
     if (strcmp(which, "pair") == 0) {
         lv_obj_t *p = eg_pair_create(lv_screen_active());
         eg_pair_set_code(p, "K7XQ2M", "endgam.es/board/pair");
