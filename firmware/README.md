@@ -2,7 +2,7 @@
 
 Runs on the Elecrow CrowPanel Advanced 5" ESP32-P4 (800x480, GT911 touch). ESP-IDF + LVGL 9. Wi-Fi comes through the onboard ESP32-C6 (ESP-Hosted).
 
-**Status:** compiles for the ESP32-P4 with ESP-IDF v5.5.1 (verified 2026-10-04). `main/bsp.c` brings up the screen, touch, backlight and Wi-Fi using the pins and timings from Elecrow's published sources for this board. Runs on the real board; over-the-air releases 0.8.0 to 0.12.0 have shipped and two consoles are paired.
+**Status:** firmware `0.15.0` was built with ESP-IDF v5.5.1 and flashed over USB on 2026-12-04. The serial monitor confirmed boot on ESP32-P4 revision v1.3, ESP-Hosted connection to the C6, Wi-Fi, and OTA status `up to date`. The current reminder change is flashed locally; its visual behavior still needs device acceptance testing. No new OTA release was published. `main/bsp.c` brings up the screen, touch, backlight and Wi-Fi using the pins and timings from Elecrow's published sources for this board. Two consoles are paired.
 
 ## Known issue: Wi-Fi chip startup on early P4 boards
 
@@ -40,12 +40,30 @@ Needs cmake, a C compiler and git. Writes PNGs to `docs/screenshots/`. The 12 pi
 
 ## Build for the board
 
+Install ESP-IDF tools once, using the Python version that will be active when you build:
+
 ```
-. $IDF_PATH/export.sh          # ESP-IDF v5.5.x
-idf.py set-target esp32p4
-idf.py build flash monitor     # board plugged into the UART0 USB-C
+cd ~/esp/esp-idf
+./install.sh esp32p4
 ```
 
-Versions that build: ESP-IDF v5.5.1, LVGL 9.2.2, esp_lvgl_port 2.6.x (newer esp_lvgl_port needs a newer IDF and LVGL).
+For each new terminal, activate the same ESP-IDF environment before building:
+
+```
+. $IDF_PATH/export.sh          # ESP-IDF v5.5.x; use the Python version selected during install
+cd ~/Desktop/Vibecoding/endgames-board/firmware
+idf.py set-target esp32p4
+idf.py build
+```
+
+**USB ports:** the board has two Type-C ports. `J1 / USB1` connects to the CH340K and is used for firmware download and serial logging. `USB2` connects to the P4's native USB/TinyUSB interface and is not the UART flash port. On macOS, the CH340 port appears as `/dev/cu.wchusbserial*`.
+
+Flash and open the serial monitor using the detected CH340 port:
+
+```
+idf.py -p /dev/cu.wchusbserialXX flash monitor
+```
+
+If the Python version used in a terminal differs from the one used to configure `build/`, run `idf.py fullclean`, then rebuild from the currently activated ESP-IDF environment. Versions verified here: ESP-IDF 5.5.1, LVGL 9.2.2, esp_lvgl_port 2.6.x (newer esp_lvgl_port needs a newer IDF and LVGL).
 
 Never commit Wi-Fi passwords or the device token. `main/secrets.h` and `.env*` are gitignored.
