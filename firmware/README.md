@@ -2,7 +2,7 @@
 
 Runs on the Elecrow CrowPanel Advanced 5" ESP32-P4 (800x480, GT911 touch). ESP-IDF + LVGL 9. Wi-Fi comes through the onboard ESP32-C6 (ESP-Hosted).
 
-**Status:** firmware `0.15.0` was built with ESP-IDF v5.5.1 and flashed over USB on 2026-12-04. The serial monitor confirmed boot on ESP32-P4 revision v1.3, ESP-Hosted connection to the C6, Wi-Fi, and OTA status `up to date`. The current reminder change is flashed locally; its visual behavior still needs device acceptance testing. No new OTA release was published. `main/bsp.c` brings up the screen, touch, backlight and Wi-Fi using the pins and timings from Elecrow's published sources for this board. Two consoles are paired.
+**Status:** firmware `0.15.2` is live over the air (2026-12-04). Built with ESP-IDF v5.5.1 and flashed over USB; the serial monitor confirmed boot on ESP32-P4 revision v1.3, ESP-Hosted connection to the C6, Wi-Fi, and OTA status `up to date`. Desktop checks: `tools/preview` modes `test-reminder` and `test-remind`. `main/bsp.c` brings up the screen, touch, backlight and Wi-Fi using the pins and timings from Elecrow's published sources for this board. Two consoles are paired.
 
 ## Known issue: Wi-Fi chip startup on early P4 boards
 
